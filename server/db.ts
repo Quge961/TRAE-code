@@ -1,11 +1,20 @@
-import { eq } from "drizzle-orm";
+import { eq, desc, like, and, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
-import { InsertUser, users } from "../drizzle/schema";
-import { ENV } from './_core/env';
+import {
+  InsertUser,
+  users,
+  destinations,
+  travelGuides,
+  attractions,
+  itineraries,
+  itineraryItems,
+  reviews,
+  favorites,
+} from "../drizzle/schema";
+import { ENV } from "./_core/env";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
-// Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -35,7 +44,7 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     };
     const updateSet: Record<string, unknown> = {};
 
-    const textFields = ["name", "email", "loginMethod"] as const;
+    const textFields = ["name", "email", "loginMethod", "avatar"] as const;
     type TextField = (typeof textFields)[number];
 
     const assignNullable = (field: TextField) => {
@@ -56,8 +65,8 @@ export async function upsertUser(user: InsertUser): Promise<void> {
       values.role = user.role;
       updateSet.role = user.role;
     } else if (user.openId === ENV.ownerOpenId) {
-      values.role = 'admin';
-      updateSet.role = 'admin';
+      values.role = "admin";
+      updateSet.role = "admin";
     }
 
     if (!values.lastSignedIn) {
@@ -84,9 +93,277 @@ export async function getUserByOpenId(openId: string) {
     return undefined;
   }
 
-  const result = await db.select().from(users).where(eq(users.openId, openId)).limit(1);
+  const result = await db
+    .select()
+    .from(users)
+    .where(eq(users.openId, openId))
+    .limit(1);
 
   return result.length > 0 ? result[0] : undefined;
 }
 
-// TODO: add feature queries here as your schema grows.
+// ============ Destinations ============
+
+export async function getDestinations(limit = 12, offset = 0) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(destinations)
+    .orderBy(desc(destinations.featured), desc(destinations.rating))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getFeaturedDestinations(limit = 6) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(destinations)
+    .where(eq(destinations.featured, true))
+    .orderBy(desc(destinations.rating))
+    .limit(limit);
+}
+
+export async function getDestinationsByCategory(category: string, limit = 12) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(destinations)
+    .where(eq(destinations.category, category as any))
+    .orderBy(desc(destinations.rating))
+    .limit(limit);
+}
+
+export async function getDestinationBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const result = await db
+    .select()
+    .from(destinations)
+    .where(eq(destinations.slug, slug))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function searchDestinations(query: string, limit = 12) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(destinations)
+    .where(like(destinations.name, `%${query}%`))
+    .orderBy(desc(destinations.rating))
+    .limit(limit);
+}
+
+// ============ Attractions ============
+
+export async function getAttractionsByDestination(destinationId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(attractions)
+    .where(eq(attractions.destinationId, destinationId))
+    .orderBy(desc(attractions.rating));
+}
+
+export async function getAttractionById(id: number) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const result = await db
+    .select()
+    .from(attractions)
+    .where(eq(attractions.id, id))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+// ============ Travel Guides ============
+
+export async function getTravelGuides(limit = 12, offset = 0) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(travelGuides)
+    .orderBy(desc(travelGuides.featured), desc(travelGuides.rating))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getFeaturedGuides(limit = 6) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(travelGuides)
+    .where(eq(travelGuides.featured, true))
+    .orderBy(desc(travelGuides.rating))
+    .limit(limit);
+}
+
+export async function getGuidesByDestination(destinationId: number, limit = 12) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(travelGuides)
+    .where(eq(travelGuides.destinationId, destinationId))
+    .orderBy(desc(travelGuides.rating))
+    .limit(limit);
+}
+
+export async function getGuideBySlug(slug: string) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const result = await db
+    .select()
+    .from(travelGuides)
+    .where(eq(travelGuides.slug, slug))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function searchGuides(query: string, limit = 12) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(travelGuides)
+    .where(like(travelGuides.title, `%${query}%`))
+    .orderBy(desc(travelGuides.rating))
+    .limit(limit);
+}
+
+export async function incrementGuideViewCount(guideId: number) {
+  const db = await getDb();
+  if (!db) return;
+
+  await db
+    .update(travelGuides)
+    .set({ viewCount: sql`${travelGuides.viewCount} + 1` })
+    .where(eq(travelGuides.id, guideId));
+}
+
+// ============ Itineraries ============
+
+export async function getUserItineraries(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(itineraries)
+    .where(eq(itineraries.userId, userId))
+    .orderBy(desc(itineraries.updatedAt));
+}
+
+export async function getItineraryById(id: number, userId?: number) {
+  const db = await getDb();
+  if (!db) return null;
+
+  const conditions = [eq(itineraries.id, id)];
+  if (userId) {
+    conditions.push(eq(itineraries.userId, userId));
+  }
+
+  const result = await db
+    .select()
+    .from(itineraries)
+    .where(and(...(conditions as any)))
+    .limit(1);
+
+  return result.length > 0 ? result[0] : null;
+}
+
+export async function getItineraryItems(itineraryId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(itineraryItems)
+    .where(eq(itineraryItems.itineraryId, itineraryId))
+    .orderBy(itineraryItems.day);
+}
+
+// ============ Reviews ============
+
+export async function getDestinationReviews(destinationId: number, limit = 10) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(reviews)
+    .where(eq(reviews.destinationId, destinationId))
+    .orderBy(desc(reviews.createdAt))
+    .limit(limit);
+}
+
+export async function getGuideReviews(guideId: number, limit = 10) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(reviews)
+    .where(eq(reviews.guideId, guideId))
+    .orderBy(desc(reviews.createdAt))
+    .limit(limit);
+}
+
+// ============ Favorites ============
+
+export async function getUserFavorites(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+
+  return db
+    .select()
+    .from(favorites)
+    .where(eq(favorites.userId, userId))
+    .orderBy(desc(favorites.createdAt));
+}
+
+export async function isFavorited(
+  userId: number,
+  destinationId?: number,
+  guideId?: number,
+  attractionId?: number
+) {
+  const db = await getDb();
+  if (!db) return false;
+
+  const conditions = [eq(favorites.userId, userId)];
+  if (destinationId) conditions.push(eq(favorites.destinationId, destinationId));
+  if (guideId) conditions.push(eq(favorites.guideId, guideId));
+  if (attractionId) conditions.push(eq(favorites.attractionId, attractionId));
+
+  const result = await db
+    .select()
+    .from(favorites)
+    .where(and(...(conditions as any)))
+    .limit(1);
+
+  return result.length > 0;
+}
