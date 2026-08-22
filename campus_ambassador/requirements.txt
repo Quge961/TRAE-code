@@ -1,0 +1,8 @@
+# Django 项目依赖
+Django==4.2.*
+# MySQL 数据库驱动
+mysqlclient==2.2.*
+# Excel 导出依赖（admin 后台导出选手/投票记录使用）
+openpyxl==3.1.*
+# Python 图片处理库（用于校验上传图片真实格式、防止伪装脚本上传）
+Pillow==10.3.*
