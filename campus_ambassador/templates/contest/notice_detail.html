@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ notice.title }} - 公告{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+
+                <!-- 面包屑 -->
+                <nav aria-label="breadcrumb" class="mb-4">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{% url 'contest:index' %}">首页</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'contest:notice_list' %}">公告</a></li>
+                        <li class="breadcrumb-item active">{{ notice.title|truncatechars:12 }}</li>
+                    </ol>
+                </nav>
+
+                <!-- 公告正文 -->
+                <article class="card border-0 shadow-ca">
+                    <div class="card-body p-4 p-md-5">
+                        <h1 class="fw-bold mb-3">{{ notice.title }}</h1>
+                        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+                            <span class="badge bg-ca-soft text-ca rounded-pill px-3 py-2">
+                                <i class="bi bi-megaphone me-1"></i>赛事公告
+                            </span>
+                            <span class="text-muted small">
+                                <i class="bi bi-clock me-1"></i>发布时间 {{ notice.create_time|date:"Y年m月d日 H:i" }}
+                            </span>
+                        </div>
+                        <div class="fs-5 lh-lg text-body">
+                            {{ notice.content|linebreaksbr }}
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 相关公告 -->
+                {% if related %}
+                <div class="mt-5">
+                    <h6 class="section-title mb-3">相关公告</h6>
+                    <div class="list-group list-group-flush">
+                        {% for r in related %}
+                        <a href="{% url 'contest:notice_detail' r.id %}"
+                           class="list-group-item list-group-item-action notice-card d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">{{ r.title }}</span>
+                            <span class="small text-muted">{{ r.create_time|date:"m-d" }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <div class="text-center mt-4">
+                    <a href="{% url 'contest:notice_list' %}" class="btn btn-sm btn-ca-outline">
+                        <i class="bi bi-arrow-left"></i> 返回公告列表
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

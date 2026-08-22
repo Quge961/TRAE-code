@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}赛事公告{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="text-center mb-4">
+            <h1 class="fw-bold"><i class="bi bi-megaphone me-2 text-ca"></i>赛事公告</h1>
+            <p class="text-muted">了解比赛规则、活动安排与最新通知</p>
+        </div>
+
+        {% if page_obj %}
+            <div class="row justify-content-center">
+                <div class="col-lg-9">
+                    <div class="list-group list-group-flush">
+                        {% for n in page_obj %}
+                        <a href="{% url 'contest:notice_detail' n.id %}"
+                           class="list-group-item list-group-item-action notice-card d-flex justify-content-between align-items-center mb-2">
+                            <div class="me-3">
+                                <h5 class="mb-1 fw-bold text-dark">{{ n.title }}</h5>
+                                <span class="small text-muted">
+                                    <i class="bi bi-clock me-1"></i>{{ n.create_time|date:"Y-m-d H:i" }}
+                                </span>
+                            </div>
+                            <i class="bi bi-arrow-right-circle fs-4 text-ca"></i>
+                        </a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分页 -->
+            {% if page_obj.has_other_pages %}
+            <nav aria-label="公告分页" class="mt-5">
+                <ul class="pagination justify-content-center">
+                    <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                        <a class="page-link" href="{% if page_obj.has_previous %}?page={{ page_obj.previous_page_number }}{% endif %}">
+                            <i class="bi bi-chevron-left"></i> 上一页
+                        </a>
+                    </li>
+                    {% for n in page_obj.paginator.page_range %}
+                        {% if page_obj.number == n %}
+                            <li class="page-item active"><span class="page-link">{{ n }}</span></li>
+                        {% elif n > page_obj.number|add:-2 and n < page_obj.number|add:2 %}
+                            <li class="page-item"><a class="page-link" href="?page={{ n }}">{{ n }}</a></li>
+                        {% endif %}
+                    {% endfor %}
+                    <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                        <a class="page-link" href="{% if page_obj.has_next %}?page={{ page_obj.next_page_number }}{% endif %}">
+                            下一页 <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+            {% endif %}
+        {% else %}
+            <div class="empty-state">
+                <div class="emoji">📢</div>
+                <p>暂无公告，敬请期待。</p>
+            </div>
+        {% endif %}
+
+        <div class="text-center mt-4">
+            <a href="{% url 'contest:index' %}" class="small text-muted text-decoration-none">
+                <i class="bi bi-arrow-left"></i> 返回首页
+            </a>
+        </div>
+    </div>
+</section>
+{% endblock %}

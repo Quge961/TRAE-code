@@ -1,0 +1,186 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}排行榜{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <!-- 标题 + 视图切换 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <div>
+                <h1 class="fw-bold mb-1"><i class="bi bi-trophy-fill text-warning me-2"></i>完整排行榜</h1>
+                <p class="text-muted mb-0">按总票数降序，仅展示审核通过选手 · 共 {{ paginator.count }} 位</p>
+            </div>
+            <!-- 视图切换：卡片 / 表格 -->
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-ca-outline active" id="viewCard" data-view="card">
+                    <i class="bi bi-grid-3x3-gap me-1"></i>卡片
+                </button>
+                <button type="button" class="btn btn-ca-outline" id="viewTable" data-view="table">
+                    <i class="bi bi-list-ul me-1"></i>表格
+                </button>
+            </div>
+        </div>
+
+        {% if page_obj %}
+            <!-- ===== 卡片视图 ===== -->
+            <div id="cardView" class="row g-4">
+                {% for c in page_obj %}
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <a class="card contestant-card text-decoration-none h-100" href="{% url 'contest:detail' c.id %}">
+                        <div class="avatar-wrap">
+                            <span class="contestant-rank-badge {% if forloop.counter <= 3 %}top3{% endif %}">
+                                {{ start_rank|add:forloop.counter }}
+                            </span>
+                            {% if c.avatar %}
+                                <img src="{{ c.avatar.url }}" alt="{{ c.name }}" loading="lazy">
+                            {% else %}
+                                <img src="https://via.placeholder.com/300x400?text=暂无照片" alt="{{ c.name }}">
+                            {% endif %}
+                        </div>
+                        <div class="card-body text-center">
+                            <h6 class="card-title mb-1 text-truncate fw-bold">{{ c.name }}</h6>
+                            <p class="small text-muted text-truncate mb-2">{{ c.college }}</p>
+                            <span class="vote-pill px-3 py-1 small">
+                                <i class="bi bi-hand-thumbs-up-fill me-1"></i>{{ c.vote_count }} 票
+                            </span>
+                        </div>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+
+            <!-- ===== 表格视图（默认隐藏） ===== -->
+            <div id="tableView" class="d-none">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle rank-table">
+                        <thead>
+                            <tr>
+                                <th class="text-center" style="width:80px;">排名</th>
+                                <th class="text-center" style="width:90px;">照片</th>
+                                <th>姓名</th>
+                                <th>学院 / 专业 / 班级</th>
+                                <th class="text-center" style="width:140px;">票数</th>
+                                <th class="text-center" style="width:100px;">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in page_obj %}
+                            <tr>
+                                <td class="text-center">
+                                    {% with rank_num=start_rank|add:forloop.counter %}
+                                        <span class="rank-num {% if rank_num == 1 %}top1{% elif rank_num == 2 %}top2{% elif rank_num == 3 %}top3{% endif %}">
+                                            {{ rank_num }}
+                                        </span>
+                                    {% endwith %}
+                                </td>
+                                <td class="text-center">
+                                    {% if c.avatar %}
+                                        <img src="{{ c.avatar.url }}" alt="{{ c.name }}"
+                                             style="width:48px;height:48px;border-radius:8px;object-fit:cover;">
+                                    {% else %}
+                                        <div class="bg-light d-inline-block"
+                                             style="width:48px;height:48px;border-radius:8px;"></div>
+                                    {% endif %}
+                                </td>
+                                <td class="fw-bold">{{ c.name }}</td>
+                                <td class="text-muted">{{ c.college }}</td>
+                                <td class="text-center">
+                                    <span class="vote-pill px-3 py-1">{{ c.vote_count }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <a href="{% url 'contest:detail' c.id %}" class="btn btn-sm btn-ca-outline">
+                                        详情
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="emoji">🌱</div>
+                <p class="mb-3">榜单还是空的，第一批审核通过的选手将率先登场！</p>
+                <a href="{% url 'contest:apply' %}" class="btn btn-ca"><i class="bi bi-pencil-square me-1"></i>我来报名</a>
+            </div>
+        {% endif %}
+
+        <!-- ===== 分页 ===== -->
+        {% if page_obj.has_other_pages %}
+        <nav aria-label="排行榜分页" class="mt-5">
+            <ul class="pagination justify-content-center">
+                <!-- 首页 -->
+                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                    <a class="page-link" href="?page=1"><i class="bi bi-chevron-double-left"></i></a>
+                </li>
+                <!-- 上一页 -->
+                <li class="page-item {% if not page_obj.has_previous %}disabled{% endif %}">
+                    <a class="page-link" href="{% if page_obj.has_previous %}?page={{ page_obj.previous_page_number }}{% endif %}">
+                        <i class="bi bi-chevron-left"></i>
+                    </a>
+                </li>
+                <!-- 页码区间 -->
+                {% for n in page_obj.paginator.page_range %}
+                    {% if page_obj.number == n %}
+                        <li class="page-item active"><span class="page-link">{{ n }}</span></li>
+                    {% elif n > page_obj.number|add:-2 and n < page_obj.number|add:2 %}
+                        <li class="page-item"><a class="page-link" href="?page={{ n }}">{{ n }}</a></li>
+                    {% elif n == 1 or n == page_obj.paginator.num_pages %}
+                        <li class="page-item"><a class="page-link" href="?page={{ n }}">{{ n }}</a></li>
+                    {% elif n == 2 or n == page_obj.paginator.num_pages|add:-1 %}
+                        <li class="page-item disabled"><span class="page-link">…</span></li>
+                    {% endif %}
+                {% endfor %}
+                <!-- 下一页 -->
+                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{% if page_obj.has_next %}?page={{ page_obj.next_page_number }}{% endif %}">
+                        <i class="bi bi-chevron-right"></i>
+                    </a>
+                </li>
+                <!-- 末页 -->
+                <li class="page-item {% if not page_obj.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}"><i class="bi bi-chevron-double-right"></i></a>
+                </li>
+            </ul>
+        </nav>
+        <p class="text-center text-muted small">
+            第 {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} 页 · 每页 {{ page_obj.paginator.per_page }} 位
+        </p>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+$(function () {
+    // 卡片/表格视图切换，记忆到 localStorage
+    var $card = $('#cardView');
+    var $table = $('#tableView');
+    var $bCard = $('#viewCard');
+    var $bTable = $('#viewTable');
+
+    function switchView(v) {
+        if (v === 'table') {
+            $card.addClass('d-none'); $table.removeClass('d-none');
+            $bCard.removeClass('active'); $bTable.addClass('active');
+        } else {
+            $card.removeClass('d-none'); $table.addClass('d-none');
+            $bCard.addClass('active'); $bTable.removeClass('active');
+        }
+        try { localStorage.setItem('ca_rank_view', v); } catch (e) {}
+    }
+
+    // 初始化读取偏好
+    var saved = 'card';
+    try { saved = localStorage.getItem('ca_rank_view') || 'card'; } catch (e) {}
+    switchView(saved);
+
+    $bCard.on('click', function () { switchView('card'); });
+    $bTable.on('click', function () { switchView('table'); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}我要报名{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+
+                <!-- 报名页头部 -->
+                <div class="text-center mb-4">
+                    <span class="badge bg-ca-soft text-ca rounded-pill px-3 py-2 mb-2">
+                        <i class="bi bi-pencil-square me-1"></i>报名通道
+                    </span>
+                    <h1 class="fw-bold">我要报名</h1>
+                    <p class="text-muted">填写真实信息并上传参赛照片，提交后等待管理员审核通过即可在榜单展示并接受投票。</p>
+                </div>
+
+                <!-- 提交成功提示文字 -->
+                {% if success %}
+                <div class="alert alert-success d-flex align-items-start gap-3" role="alert">
+                    <i class="bi bi-check-circle-fill fs-3"></i>
+                    <div>
+                        <h5 class="alert-heading mb-1">报名提交成功！</h5>
+                        <p class="mb-2">
+                            <strong>{{ contestant.name }}</strong> 同学，你的报名信息已收到。
+                        </p>
+                        <p class="mb-0 small text-muted">
+                            你的资料目前状态为「待审核」，需经管理员审核通过后才会在前台展示并接受投票。请耐心等待，结果将尽快出炉。
+                        </p>
+                        <div class="mt-3 d-flex flex-wrap gap-2">
+                            <a href="{% url 'contest:index' %}" class="btn btn-sm btn-ca"><i class="bi bi-house me-1"></i>返回首页</a>
+                            <a href="{% url 'contest:rank' %}" class="btn btn-sm btn-ca-outline"><i class="bi bi-bar-chart me-1"></i>查看榜单</a>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- 报名表单卡片 -->
+                <div class="card form-card">
+                    <div class="card-body p-4 p-md-5">
+                        <!-- Django 表单：POST + multipart（支持图片上传）+ CSRF -->
+                        <form method="post" enctype="multipart/form-data" novalidate>
+                            {% csrf_token %}
+
+                            {% if form.non_field_errors %}
+                            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                            {% endif %}
+
+                            <!-- 姓名 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">
+                                    姓名 <span class="text-danger">*</span>
+                                </label>
+                                {{ form.name }}
+                                {% if form.name.errors %}
+                                <div class="text-danger small mt-1">{{ form.name.errors|join:" / " }}</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- 学院+专业+班级 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">
+                                    学院 / 专业 / 班级 <span class="text-danger">*</span>
+                                </label>
+                                {{ form.college }}
+                                <div class="form-text">示例：信息工程学院 软件工程 软工2201班</div>
+                                {% if form.college.errors %}
+                                <div class="text-danger small mt-1">{{ form.college.errors|join:" / " }}</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- 参赛宣言 -->
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">
+                                    参赛宣言 / 自我介绍 <span class="text-danger">*</span>
+                                </label>
+                                {{ form.intro }}
+                                <div class="form-text">展示你的风采，限 200 字以内最佳</div>
+                                {% if form.intro.errors %}
+                                <div class="text-danger small mt-1">{{ form.intro.errors|join:" / " }}</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- 参赛照片 -->
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">
+                                    参赛照片 <span class="text-danger">*</span>
+                                </label>
+                                {{ form.avatar }}
+                                <div class="form-text">
+                                    仅允许 PNG / JPG / JPEG 格式；禁止上传脚本或可执行文件。
+                                </div>
+                                {% if form.avatar.errors %}
+                                <div class="text-danger small mt-1">{{ form.avatar.errors|join:" / " }}</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- 提交按钮 -->
+                            <div class="d-grid gap-2">
+                                <button type="submit" class="btn btn-ca btn-lg">
+                                    <i class="bi bi-send-check me-2"></i>提交报名
+                                </button>
+                            </div>
+                            <p class="text-center small text-muted mt-3 mb-0">
+                                <i class="bi bi-shield-lock me-1"></i>报名信息仅用于本次评比，提交即同意公开展示参赛风采。
+                            </p>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="text-center mt-3">
+                    <a href="{% url 'contest:index' %}" class="small text-muted text-decoration-none">
+                        <i class="bi bi-arrow-left"></i> 返回首页
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}首页{% endblock %}
+
+{% block content %}
+<!-- ============ 顶部大横幅 Hero ============ -->
+<section class="hero-ca py-5">
+    <div class="container py-md-4">
+        <div class="row align-items-center">
+            <div class="col-lg-7 text-center text-lg-start">
+                <span class="badge bg-light text-ca rounded-pill px-3 py-2 mb-3">
+                    <i class="bi bi-stars me-1"></i>大学生创业项目 · 校园年度盛事
+                </span>
+                <h1 class="display-4 fw-bold mb-3">校园形象大使评比大赛</h1>
+                <p class="lead mb-4 opacity-90">
+                    展现青春风采，绽放校园魅力。<br class="d-none d-md-block">
+                    报名即有机会获得荣誉证书与赞助商丰厚奖品，让你的大学时光被看见！
+                </p>
+                <div class="d-flex flex-wrap gap-3 justify-content-center justify-content-lg-start">
+                    <a href="{% url 'contest:apply' %}" class="btn btn-light btn-lg btn-ca-outline border-0 text-ca fw-bold">
+                        <i class="bi bi-pencil-square me-2"></i>立即报名
+                    </a>
+                    <a href="{% url 'contest:rank' %}" class="btn btn-outline-light btn-lg">
+                        <i class="bi bi-trophy me-2"></i>查看排行榜
+                    </a>
+                </div>
+                <p class="small mt-3 opacity-75">
+                    <i class="bi bi-info-circle me-1"></i>报名后需经管理员审核通过方可在前台展示与接受投票
+                </p>
+            </div>
+            <div class="col-lg-5 d-none d-lg-block text-center">
+                <i class="bi bi-trophy" style="font-size:14rem; opacity:0.25;"></i>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ 赛事介绍 ============ -->
+<section class="py-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-lg-10">
+                <h2 class="section-title mb-3">赛事介绍 <small>· About the Contest</small></h2>
+                <p class="text-muted fs-5 lh-lg">{{ intro_text }}</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ============ TOP10 高票选手 ============ -->
+<section class="py-4 bg-white">
+    <div class="container">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+            <h2 class="section-title mb-0">
+                <i class="bi bi-fire text-danger me-2"></i>人气 TOP10 <small>· 仅展示审核通过选手</small>
+            </h2>
+            <a href="{% url 'contest:rank' %}" class="btn btn-sm btn-ca-outline">
+                查看完整榜单 <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+
+        {% if top10 %}
+            <div class="row g-4">
+                {% for c in top10 %}
+                <div class="col-6 col-md-4 col-lg-3 col-xl-2">
+                    <a class="card contestant-card text-decoration-none h-100" href="{% url 'contest:detail' c.id %}">
+                        <div class="avatar-wrap">
+                            <span class="contestant-rank-badge {% if forloop.counter <= 3 %}top3{% endif %}">
+                                {{ forloop.counter }}
+                            </span>
+                            {% if c.avatar %}
+                                <img src="{{ c.avatar.url }}" alt="{{ c.name }}" loading="lazy">
+                            {% else %}
+                                <img src="https://via.placeholder.com/300x400?text=暂无照片" alt="{{ c.name }}">
+                            {% endif %}
+                        </div>
+                        <div class="card-body text-center">
+                            <h6 class="card-title mb-1 text-truncate fw-bold">{{ c.name }}</h6>
+                            <p class="small text-muted text-truncate mb-2">{{ c.college }}</p>
+                            <span class="vote-pill px-3 py-1 small">
+                                <i class="bi bi-hand-thumbs-up-fill me-1"></i>{{ c.vote_count }} 票
+                            </span>
+                        </div>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state">
+                <div class="emoji">🌱</div>
+                <p class="mb-3">还没有审核通过的选手，快来成为第一个报名的人吧！</p>
+                <a href="{% url 'contest:apply' %}" class="btn btn-ca"><i class="bi bi-pencil-square me-1"></i>立即报名</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- ============ 赞助商展示 ============ -->
+<section class="py-5">
+    <div class="container">
+        <h2 class="section-title mb-4">
+            <i class="bi bi-shop me-2"></i>赞助商 <small>· 感谢以下赞助商对本赛事的支持</small>
+        </h2>
+        {% if sponsors %}
+            <div class="row g-3 align-items-center">
+                {% for s in sponsors %}
+                <div class="col-6 col-md-4 col-lg-2">
+                    <div class="sponsor-logo text-center h-100">
+                        <img src="{{ s.logo.url }}" alt="{{ s.name }}" class="img-fluid mb-2">
+                        <div class="small text-muted">{{ s.name }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-muted">暂无赞助商，欢迎商家联系合作。</p>
+        {% endif %}
+    </div>
+</section>
+
+<!-- ============ 最新公告 + 立即报名 CTA ============ -->
+<section class="py-4 bg-white">
+    <div class="container">
+        <div class="row g-4">
+            <!-- 最新公告 -->
+            <div class="col-lg-7">
+                <h2 class="section-title mb-4">
+                    <i class="bi bi-megaphone me-2"></i>最新公告
+                </h2>
+                {% if latest_notices %}
+                    <div class="list-group list-group-flush">
+                        {% for n in latest_notices %}
+                        <a href="{% url 'contest:notice_detail' n.id %}" class="list-group-item list-group-item-action notice-card d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="fw-bold">{{ n.title }}</span>
+                                <br>
+                                <span class="small text-muted">
+                                    <i class="bi bi-clock me-1"></i>{{ n.create_time|date:"Y-m-d H:i" }}
+                                </span>
+                            </div>
+                            <i class="bi bi-chevron-right text-muted"></i>
+                        </a>
+                        {% endfor %}
+                    </div>
+                    <div class="text-end mt-2">
+                        <a href="{% url 'contest:notice_list' %}" class="small">查看全部公告 →</a>
+                    </div>
+                {% else %}
+                    <p class="text-muted">暂无公告。</p>
+                {% endif %}
+            </div>
+
+            <!-- 报名 CTA -->
+            <div class="col-lg-5">
+                <div class="card border-0 shadow-ca h-100" style="background: linear-gradient(135deg,#2ec4b6,#4dabf7); color:#fff;">
+                    <div class="card-body d-flex flex-column justify-content-center align-items-center text-center p-4">
+                        <i class="bi bi-stars mb-3" style="font-size:3rem;"></i>
+                        <h4 class="fw-bold">点亮你的校园形象</h4>
+                        <p class="opacity-90 mb-4">报名参赛，让全校同学认识闪闪发光的你！</p>
+                        <a href="{% url 'contest:apply' %}" class="btn btn-light btn-lg px-4 text-ca fw-bold">
+                            <i class="bi bi-pencil-square me-2"></i>立即报名
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

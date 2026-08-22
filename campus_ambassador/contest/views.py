@@ -101,8 +101,11 @@ def apply(request):
             contestant.status = Contestant.STATUS_PENDING  # 待审核
             contestant.vote_count = 0                       # 初始 0 票
             contestant.save()
-            # 报名成功提示页面（携带 success 标志，不直接展示在排行榜）
-            return render(request, 'contest/apply_success.html', {
+            # 成功后仍渲染 apply.html，通过 success 标志显示成功提示文字，
+            # 并提供一个新的空表单方便继续报名（或返回首页查看榜单）
+            return render(request, 'contest/apply.html', {
+                'form': ApplyForm(),
+                'success': True,
                 'contestant': contestant,
             })
         # 表单校验失败，回到表单页展示错误
