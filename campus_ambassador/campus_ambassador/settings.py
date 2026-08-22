@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',    # 静态文件
+    'captcha',                       # django-simple-captcha：投票图形验证码
     'contest',                       # 业务 App：校园形象大使评比
 ]
 
@@ -109,3 +110,14 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # ============== 投票防刷相关自定义配置 ==============
 # 同一 IP 一天内对同一选手可投票次数（业务硬性要求为 1 次）
 VOTE_DAILY_LIMIT_PER_CONTESTANT = 1
+
+# ============== django-simple-captcha 图形验证码配置 ==============
+# 仅用于投票接口防机器人刷票；admin 后台不涉及
+CAPTCHA_IMAGE_SIZE = (130, 46)          # 验证码图片宽高
+CAPTCHA_LENGTH = 4                       # 验证码字符数
+CAPTCHA_TIMEOUT = 1                      # 验证码有效分钟数（避免长期有效被复用）
+CAPTCHA_OUTPUT_FORMAT = (
+    '%(image)s %(text_field)s %(hidden_field)s'
+)                                        # 渲染顺序：图片→输入框→隐藏 key（前端友好）
+# 不区分大小写，提升用户输入容错
+CAPTCHA_CHALLENGE_FUNCT = 'captcha.helpers.random_char_challenge'

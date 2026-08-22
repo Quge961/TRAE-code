@@ -1,10 +1,14 @@
 """
 contest/forms.py
 - 参赛报名表单 ApplyForm
-- 图片格式硬性校验：只允许 png/jpg/jpeg，防止脚本文件伪装上传
+  + 图片格式硬性校验：只允许 png/jpg/jpeg，防止脚本文件伪装上传
+- 投票验证码表单 VoteForm
+  + 基于 django-simple-captcha 的 CaptchaField，投票接口防机器人刷票
 """
 
 from django import forms
+# CaptchaField 与 CaptchaTextInput 在 captcha 0.5.x 均位于 captcha.fields
+from captcha.fields import CaptchaField, CaptchaTextInput
 
 from .models import Contestant
 
@@ -107,3 +111,44 @@ class ApplyForm(forms.ModelForm):
             pass
 
         return avatar
+
+
+class VoteForm(forms.Form):
+    """投票验证码表单。
+
+    字段：
+    - cid：选手 ID（整数，仅做基础类型校验，存在性/审核状态在 view 层校验）；
+    - captcha：django-simple-captcha 的 CaptchaField，渲染为：
+        * captcha_0（hidden）：服务端生成的 hashkey；
+        * captcha_1（text）：用户输入的验证码。
+      is_valid() 时自动校验 captcha_1 是否匹配 captcha_0，校验通过后该条记录会被删除，
+      避免重复使用（一次性验证码）。
+
+    AJAX 投票流程：
+    前端 GET detail 页 → 模板用 {{ vote_form.captcha }} 渲染出验证码图片与输入框；
+    用户填验证码点投票 → POST {cid, captcha_0, captcha_1}；
+    后端 VoteForm(request.POST).is_valid() 校验验证码 → 通过才进入查重与计票逻辑。
+    """
+
+    cid = forms.IntegerField(
+        min_value=1,
+        error_messages={
+            'required': '缺少选手ID',
+            'invalid': '选手ID格式错误',
+            'min_value': '选手ID非法',
+        },
+    )
+    captcha = CaptchaField(
+        label='',
+        # 给验证码输入框加 Bootstrap5 样式与占位符（图片与 hidden key 由 widget 自动渲染）
+        widget=CaptchaTextInput(attrs={
+            'class': 'form-control',
+            'placeholder': '请输入图中验证码',
+            'autocomplete': 'off',
+            'maxlength': 4,
+        }),
+        error_messages={
+            'required': '请输入验证码',
+            'invalid': '验证码错误或已过期',
+        },
+    )

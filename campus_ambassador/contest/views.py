@@ -1,19 +1,21 @@
 """
 contest/views.py
-实现 7 个业务视图：
-1. index         首页
-2. apply         选手报名
-3. detail        选手详情
-4. vote          投票接口（防刷票核心，POST）
-5. rank          排行榜
-6. notice_list   公告列表
-7. notice_detail 公告详情
+实现 7 个业务视图 + 1 个验证码刷新端点：
+1. index             首页
+2. apply             选手报名
+3. detail            选手详情
+4. vote              投票接口（防刷票核心，POST，需图形验证码）
+5. rank              排行榜
+6. notice_list       公告列表
+7. notice_detail     公告详情
+8. captcha_refresh   验证码刷新端点（GET，返回 JSON）
 
 安全硬性规则（投票）：
 - 投票全部逻辑写后端，前端 JS 仅展示；
 - 每一次投票都新增 VoteRecord 明细，不删改不覆盖；
 - 同一 IP 当天对同一选手只能投一次；
-- GET 请求直接拒绝，仅 POST 生效。
+- GET 请求直接拒绝，仅 POST 生效；
+- 必须携带图形验证码，校验通过才执行投票逻辑（防机器人刷票）。
 """
 
 import datetime
@@ -23,9 +25,10 @@ from django.conf import settings
 from django.core.paginator import Paginator
 from django.http import JsonResponse, Http404
 from django.shortcuts import render, redirect, get_object_or_404
+from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from .forms import ApplyForm
+from .forms import ApplyForm, VoteForm
 from .models import Contestant, VoteRecord, Notice, Sponsor
 
 
@@ -136,6 +139,11 @@ def detail(request, cid):
     context = {
         'contestant': contestant,
         'share_url': share_url,
+        # 投票验证码表单：模板用 {{ vote_form.captcha }} 渲染出验证码图片+输入框+隐藏 key
+        # 每次 GET 详情页都会生成新的 hashkey，前端 AJAX 投票时一并提交 captcha_0/captcha_1
+        'vote_form': VoteForm(),
+        # 验证码刷新端点 URL，供前端 JS 调用
+        'captcha_refresh_url': reverse('contest:captcha_refresh'),
     }
     return render(request, 'contest/detail.html', context)
 
@@ -147,40 +155,35 @@ def vote(request):
     """投票接口（POST，返回 JSON）。
 
     流程：
-    1. 仅接受 POST，GET 等其他方法由 require_http_methods 拒绝；
-    2. 从请求体获取选手 cid；
-    3. 仅允许对审核通过选手投票；
-    4. 取客户端 IP；
-    5. 查询 VoteRecord：今日该 IP 是否已对该选手投票；
-       - 已投：返回错误，提示"今日已投过"；
-       - 未投：新增一条 VoteRecord，选手 vote_count +1，原子操作；
-    6. 返回 JSON：{ code, msg, vote_count }
+    1. 仅接受 POST，GET 等其他方法由 require_http_methods 拒绝（405）；
+    2. 用 VoteForm 校验 cid + 图形验证码（captcha_0/captcha_1）；
+       验证码错误或缺失直接返回 code=4，不进入投票逻辑；
+    3. 校验通过后取 cleaned cid，查选手存在且审核通过；
+    4. 取客户端 IP，查询 VoteRecord：今日该 IP 是否已对该选手投票；
+       - 已投：返回 code=2；
+       - 未投：新增 VoteRecord，vote_count +1；
+    5. 返回 JSON { code, msg, vote_count }。
 
     返回 code 约定：
         0  成功
-        1  参数错误（cid 缺失/非法/选手不存在/未审核）
+        1  参数错误（cid 非法/选手不存在/未审核）
         2  重复投票（同 IP 当天已投过该选手）
-        3  请求方法不允许
+        3  请求方法不允许（实际由 require_http_methods 返回 405）
+        4  验证码错误或已过期
     """
-    # 注意：require_http_methods 会对非 POST 直接 405，这里 code=3 分支实际不会进，
-    # 但保留说明，便于前端统一处理。
-    # 解析 cid：兼容 form 与 JSON 提交
-    if request.content_type and 'application/json' in request.content_type:
-        try:
-            data = json.loads(request.body.decode('utf-8') or '{}')
-            cid = data.get('cid')
-        except (ValueError, UnicodeDecodeError):
-            cid = None
-    else:
-        cid = request.POST.get('cid')
+    # 用 VoteForm 校验 cid 与验证码；表单 is_valid() 时会自动消费一次性验证码
+    form = VoteForm(request.POST)
+    if not form.is_valid():
+        # 优先返回验证码错误（这是新增的核心校验）
+        if form.errors.get('captcha'):
+            msg = ' / '.join(form.errors['captcha'])
+        elif form.errors.get('cid'):
+            msg = ' / '.join(form.errors['cid'])
+        else:
+            msg = '请求参数有误'
+        return JsonResponse({'code': 4, 'msg': msg, 'vote_count': 0})
 
-    # 参数校验
-    try:
-        cid = int(cid) if cid not in (None, '') else None
-    except (TypeError, ValueError):
-        cid = None
-    if not cid:
-        return JsonResponse({'code': 1, 'msg': '参数错误：缺少选手ID', 'vote_count': 0})
+    cid = form.cleaned_data['cid']
 
     # 选手必须存在且审核通过
     contestant = Contestant.objects.filter(id=cid, status=Contestant.STATUS_APPROVED).first()
@@ -286,3 +289,23 @@ def notice_detail(request, nid):
         'related': related,
     }
     return render(request, 'contest/notice_detail.html', context)
+
+
+# ---------------- 8. 验证码刷新端点（供 AJAX 调用） ----------------
+
+@require_http_methods(['GET'])
+def captcha_refresh(request):
+    """生成新验证码，返回 JSON。
+
+    返回：{ key: <hashkey>, image_url: <图片 URL> }
+
+    使用场景：投票接口（无论成功/失败）校验后旧验证码已被消费，
+    前端调用本端点拿到新的 key+图片 URL，替换页面上的验证码图片与隐藏 key，
+    用户即可输入新验证码再次投票。
+    """
+    from captcha.models import CaptchaStore
+    # generate_key() 会创建一条新的 CaptchaStore 记录并返回其 hashkey
+    key = CaptchaStore.generate_key()
+    # reverse captcha-image 拿到图片访问 URL（需项目主 urls include 'captcha.urls'）
+    image_url = reverse('captcha-image', kwargs={'key': key})
+    return JsonResponse({'key': key, 'image_url': image_url})

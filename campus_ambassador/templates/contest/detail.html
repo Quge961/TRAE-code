@@ -49,18 +49,31 @@
                     </div>
                 </div>
 
-                <!-- 当前票数 + 投票按钮 -->
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-4 vote-stat mb-4">
-                    <div>
-                        <div class="small opacity-90">当前票数</div>
-                        <div class="display-5 fw-bold" id="voteCount">{{ contestant.vote_count }}</div>
+                <!-- 当前票数 + 投票按钮 + 验证码 -->
+                <div class="p-4 vote-stat mb-4">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                        <div>
+                            <div class="small opacity-90">当前票数</div>
+                            <div class="display-5 fw-bold" id="voteCount">{{ contestant.vote_count }}</div>
+                        </div>
+                        <button type="button"
+                                id="voteBtn"
+                                class="btn btn-light btn-lg px-4 fw-bold text-ca"
+                                data-cid="{{ contestant.id }}">
+                            <i class="bi bi-hand-thumbs-up-fill me-2"></i>为 TA 投票
+                        </button>
                     </div>
-                    <button type="button"
-                            id="voteBtn"
-                            class="btn btn-light btn-lg px-4 fw-bold text-ca"
-                            data-cid="{{ contestant.id }}">
-                        <i class="bi bi-hand-thumbs-up-fill me-2"></i>为 TA 投票
-                    </button>
+
+                    <!-- 图形验证码区域：{{ vote_form.captcha }} 渲染出 图片 + 输入框 + 隐藏 key -->
+                    <div id="captchaBox" class="d-flex flex-wrap align-items-center gap-2">
+                        <label class="small text-white-50 mb-0 me-1">
+                            <i class="bi bi-shield-lock me-1"></i>验证码
+                        </label>
+                        {{ vote_form.captcha }}
+                        <button type="button" id="refreshCaptchaBtn" class="btn btn-sm btn-light text-ca" title="看不清？点击换一张">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- 分享链接 -->
@@ -91,10 +104,41 @@ $(function () {
     var $count = $('#voteCount');
     var cid = $btn.data('cid');
     var voteUrl = "{% url 'contest:vote' %}";
+    var captchaRefreshUrl = "{{ captcha_refresh_url }}";
 
-    // 投票按钮点击：AJAX POST，不刷新页面
+    // ============ 验证码刷新：调用后端拿新 key + 图片 URL ============
+    // 1) 更新隐藏 key（captcha_0）的 value
+    // 2) 更新图片 img 的 src（指向新 key 的图片端点）
+    // 3) 清空用户输入（captcha_1）
+    function refreshCaptcha() {
+        $.getJSON(captchaRefreshUrl, function (data) {
+            // 隐藏 key 输入框
+            $('input[name="captcha_0"]').val(data.key);
+            // 验证码图片
+            $('#captchaBox img.captcha').attr('src', data.image_url);
+            // 清空输入
+            $('input[name="captcha_1"]').val('').focus();
+        }).fail(function () {
+            showToast('验证码刷新失败，请刷新页面', 'danger');
+        });
+    }
+
+    // 点击"换一张"按钮刷新验证码
+    $('#refreshCaptchaBtn').on('click', refreshCaptcha);
+    // 点击验证码图片本身也刷新（常见交互）
+    $('#captchaBox').on('click', 'img.captcha', refreshCaptcha);
+
+    // ============ 投票按钮：AJAX POST，携带 cid + 验证码 ============
     $btn.on('click', function () {
         if ($btn.hasClass('disabled')) return;  // 已置灰不可再点
+
+        // 收集验证码字段：captcha_0（hidden key）+ captcha_1（用户输入）
+        var captcha0 = $('input[name="captcha_0"]').val();
+        var captcha1 = $('input[name="captcha_1"]').val();
+        if (!captcha1) {
+            showToast('请先输入验证码', 'warning');
+            return;
+        }
 
         // 按钮加载态
         var originHtml = $btn.html();
@@ -104,26 +148,39 @@ $(function () {
         $.ajax({
             url: voteUrl,
             type: 'POST',
-            data: { cid: cid },
+            data: {
+                cid: cid,
+                captcha_0: captcha0,
+                captcha_1: captcha1
+            },
             dataType: 'json'
         })
         .done(function (resp) {
             // resp: { code, msg, vote_count }
-            // code: 0 成功 / 1 参数错误 / 2 当日已投 / 3 方法不允许
+            // code: 0 成功 / 1 参数错误(选手) / 2 当日已投 / 4 验证码错误
             if (resp.code === 0) {
                 // 成功：刷新票数 + 弹窗提示
                 $count.text(resp.vote_count);
                 showToast('🎉 ' + resp.msg, 'success');
                 // 投票成功后视为当日已投，按钮置灰
                 disableButton('今日已投票，感谢支持！');
+                // 成功后验证码已被消费，刷新一张备用
+                refreshCaptcha();
             } else if (resp.code === 2) {
                 // 当日已投
                 showToast(resp.msg, 'warning');
                 disableButton('今日已投票');
+                refreshCaptcha();
+            } else if (resp.code === 4) {
+                // 验证码错误：刷新验证码，让用户重新输入
+                showToast(resp.msg, 'danger');
+                refreshCaptcha();
+                $btn.prop('disabled', false).html(originHtml);
             } else {
                 // 其它错误（参数错误/未审核/不存在等）
                 showToast(resp.msg || '投票失败，请稍后重试', 'danger');
                 $btn.prop('disabled', false).html(originHtml);
+                refreshCaptcha();
             }
         })
         .fail(function () {
